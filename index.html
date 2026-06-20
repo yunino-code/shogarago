@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ジンジャーをそだてよう!</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: linear-gradient(160deg, #ffe9d6 0%, #ffd9e6 50%, #e6d9ff 100%);
+    font-family: "Hiragino Maru Gothic ProN", "Yu Gothic", "Rounded Mplus 1c", sans-serif;
+    color: #5a4634;
+    display: flex; justify-content: center;
+  }
+  #app {
+    width: 100%; max-width: 430px; min-height: 100vh;
+    padding: 10px 14px 96px;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  header { text-align: center; margin-bottom: 4px; }
+  h1 { font-size: 22px; margin: 6px 0 0; }
+  .sub { font-size: 13px; color: #8a7560; margin: 2px 0 8px; }
+
+  #hud {
+    position: sticky; top: 0; z-index: 40;
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    background: rgba(255,255,255,0.88); backdrop-filter: blur(4px);
+    border-radius: 16px; padding: 8px 14px; margin-bottom: 6px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06); font-weight: bold; font-size: 15px;
+  }
+  #hud .hud-item { display: flex; align-items: center; gap: 4px; }
+  #muteBtn { padding: 2px 6px; font-size: 14px; box-shadow: none; background: transparent; }
+
+  .screen { display: none; width: 100%; max-width: 320px; flex-direction: column; align-items: center; }
+  .screen.active { display: flex; }
+  .screen-title { font-size: 17px; margin: 6px 0 12px; }
+
+  #stage {
+    position: relative;
+    width: 100%; max-width: 320px;
+    aspect-ratio: 300 / 320;
+    margin: 6px auto 10px;
+    border-radius: 24px;
+  }
+  #shogarago {
+    width: 100%; height: 100%; display: block;
+    animation: breathe 3.2s ease-in-out infinite;
+    cursor: pointer;
+  }
+  @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+
+  #shogarago.anim-bounce { animation: bounce 0.6s ease; }
+  @keyframes bounce {
+    0% { transform: translateY(0) scale(1); }
+    30% { transform: translateY(-18px) scale(1.05); }
+    55% { transform: translateY(0) scale(0.97); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  #shogarago.anim-wiggle { animation: wiggle 0.6s ease; }
+  @keyframes wiggle {
+    0%,100% { transform: rotate(0deg); }
+    25% { transform: rotate(-7deg); }
+    75% { transform: rotate(7deg); }
+  }
+
+  #eyelids, #tears, #sparkle, #zzz { display: none; }
+  #shogarago.mood-sleeping #eyesOpen { display: none; }
+  #shogarago.mood-sleeping #eyelids { display: block; }
+  #shogarago.mood-sleeping #zzz { display: block; animation: floatZ 2.4s ease-in-out infinite; }
+  @keyframes floatZ { 0%{opacity:0; transform:translateY(6px);} 30%{opacity:1;} 100%{opacity:0; transform:translateY(-18px);} }
+  #shogarago.mood-sad #tears, #shogarago.mood-hungry #tears, #shogarago.mood-sick #tears { display: block; animation: drip 1.4s ease-in infinite; }
+  #shogarago.mood-sick #head { fill: #c8e0c0 !important; }
+  @keyframes drip { 0%{opacity:0; transform:translateY(0);} 30%{opacity:1;} 100%{opacity:0; transform:translateY(10px);} }
+  #shogarago.mood-happy #sparkle { display: block; animation: twinkle 1.2s ease-in-out infinite; }
+  @keyframes twinkle { 0%,100%{opacity:0.3; transform:scale(0.8);} 50%{opacity:1; transform:scale(1.15);} }
+
+  #ribbon, #crown, #horns, #halo { display: none; }
+  #app.lv-2 #ribbon { display: block; }
+  #app.lv-7 #crown { display: block; }
+  #shogarago.secret-dragon #horns { display: block; }
+  #shogarago.secret-mystery #halo { display: block; }
+
+  #markNonbiri, #markAkarui, #markSunao, #markFuryo, #glassesMajime { display: none; }
+  #shogarago.p-nonbiri #markNonbiri { display: block; }
+  #shogarago.p-akarui #markAkarui { display: block; }
+  #shogarago.p-sunao #markSunao { display: block; }
+  #shogarago.p-furyo #markFuryo { display: block; }
+  #shogarago.p-majime #glassesMajime { display: block; }
+
+  /* breed rarity coloring & secret traits */
+  #shogarago.rarity-0 #head { fill: #e9edee; }
+  #shogarago.rarity-1 #head { fill: #bbdefb; }
+  #shogarago.rarity-2 #head { fill: #e1bee7; }
+  #shogarago.rarity-3 #head { fill: #ffe9a8; }
+  #shogarago.rarity-4 #head { fill: #ffab91; }
+  #shogarago.secret-dragon #head { fill: #7a2424; stroke: #ffd76b; stroke-width: 4; }
+  #shogarago.secret-mystery #head { animation: rainbowShift 4s linear infinite; }
+  @keyframes rainbowShift { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+
+  #wingLeft, #wingRight { transform-origin: 60px 155px; }
+  #wingRight { transform-origin: 240px 155px; }
+  #shogarago.rarity-1 #earLeft { transform: rotate(-13deg) scale(1.08); transform-origin: 70px 80px; }
+  #shogarago.rarity-1 #earRight { transform: rotate(13deg) scale(1.08); transform-origin: 230px 80px; }
+  #shogarago.rarity-1 #wingLeft, #shogarago.rarity-1 #wingRight { transform: scale(1.08); }
+  #shogarago.rarity-2 #earLeft { transform: rotate(-10deg) scale(1.15); transform-origin: 70px 80px; }
+  #shogarago.rarity-2 #earRight { transform: rotate(10deg) scale(1.15); transform-origin: 230px 80px; }
+  #shogarago.rarity-2 #wingLeft, #shogarago.rarity-2 #wingRight { transform: scale(1.15); }
+  #shogarago.rarity-3 #earLeft { transform: rotate(-6deg) scale(1.25); transform-origin: 70px 80px; }
+  #shogarago.rarity-3 #earRight { transform: rotate(6deg) scale(1.25); transform-origin: 230px 80px; }
+  #shogarago.rarity-3 #wingLeft, #shogarago.rarity-3 #wingRight { transform: scale(1.25); }
+  #shogarago.rarity-4 #earLeft { transform: rotate(-2deg) scale(1.35); transform-origin: 70px 80px; }
+  #shogarago.rarity-4 #earRight { transform: rotate(2deg) scale(1.35); transform-origin: 230px 80px; }
+  #shogarago.rarity-4 #wingLeft, #shogarago.rarity-4 #wingRight { transform: scale(1.35); }
+
+  .bubble {
+    position: absolute; top: -6px; left: 50%; transform: translateX(-50%) translateY(-6px) scale(0.85);
+    background: #fff; border: 2px solid #f0d9c4; border-radius: 16px;
+    padding: 8px 14px; font-size: 14px; white-space: nowrap;
+    opacity: 0; transition: all 0.25s ease; pointer-events: none;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+  }
+  .bubble.show { opacity: 1; transform: translateX(-50%) translateY(-18px) scale(1); }
+  .bubble::after {
+    content: ""; position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%);
+    border-width: 8px 8px 0 8px; border-style: solid; border-color: #fff transparent transparent transparent;
+  }
+
+  #particles { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+  .particle {
+    position: absolute; font-size: 26px; animation: floatUp 1.3s ease-out forwards;
+  }
+  @keyframes floatUp { 0%{opacity:1; transform: translateY(0) scale(1);} 100%{opacity:0; transform: translateY(-90px) scale(1.5);} }
+
+  #statsPanel { width: 100%; max-width: 320px; margin: 4px 0 6px; }
+  .stat-row { display: flex; align-items: center; gap: 8px; margin: 7px 0; }
+  .stat-icon { font-size: 20px; width: 26px; text-align: center; }
+  .bar { flex: 1; height: 14px; background: #f1e4d4; border-radius: 10px; overflow: hidden; box-shadow: inset 0 1px 3px rgba(0,0,0,0.08); }
+  .bar .fill { height: 100%; border-radius: 10px; transition: width 0.5s ease; }
+  #satietyFill { background: linear-gradient(90deg,#ffb672,#ff8a5c); }
+  #happinessFill { background: linear-gradient(90deg,#ff9bc0,#ff6fa3); }
+  #energyFill { background: linear-gradient(90deg,#9ec9ff,#7aa6ff); }
+
+  #levelBox { width: 100%; max-width: 320px; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 13px; }
+  .bar.small { height: 9px; }
+  #loveFill { background: linear-gradient(90deg,#ffe07a,#ffc44d); }
+
+  #buttons { width: 100%; max-width: 320px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #breedBtn { grid-column: 1 / -1; background: #ffb6d9; }
+  #doctorBtn { grid-column: 1 / -1; background: #a8e3c0; }
+  button {
+    border: none; border-radius: 18px; padding: 16px 8px; font-size: 16px; font-weight: bold;
+    color: #5a4634; box-shadow: 0 4px 0 rgba(0,0,0,0.08); transition: transform 0.08s ease;
+    font-family: inherit;
+  }
+  button:active { transform: scale(0.94) translateY(2px); }
+  button:disabled { opacity: 0.4; }
+  #feedBtn { background: #ffd9a0; }
+  #playBtn { background: #a8e3f0; }
+  #petBtn { background: #ffd1e3; }
+  #sleepBtn { background: #d6c8f5; }
+  .cost-tag { font-size: 11px; opacity: 0.75; display: block; }
+
+  #resetLink { margin-top: 16px; font-size: 12px; color: #a8967f; text-decoration: underline; cursor: pointer; }
+
+  /* bottom nav */
+  #bottomNav {
+    position: fixed; left: 50%; bottom: 0; transform: translateX(-50%);
+    width: 100%; max-width: 430px; background: #fff;
+    display: flex; justify-content: space-around;
+    padding: 6px 4px max(10px, env(safe-area-inset-bottom));
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.08); z-index: 50;
+  }
+  #bottomNav button {
+    flex: 1; background: none; box-shadow: none; border-radius: 14px;
+    font-size: 11px; line-height: 1.5; padding: 6px 2px; color: #8a7560;
+  }
+  #bottomNav button.active { background: #ffe9d6; color: #5a4634; }
+
+  /* shop */
+  .shop-tabs { display: flex; gap: 8px; margin-bottom: 10px; width: 100%; }
+  .shop-tabs button { flex: 1; padding: 10px; font-size: 13px; background: #f1e4d4; }
+  .shop-tabs button.active { background: #ffd9a0; }
+  .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+  .shop-card { background: #fff; border-radius: 16px; padding: 10px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+  .shop-card .icon { font-size: 34px; }
+  .shop-card .name { font-size: 12px; margin: 4px 0; font-weight: bold; }
+  .shop-card .price { font-size: 12px; color: #a8967f; margin-bottom: 6px; }
+  .shop-card button { width: 100%; font-size: 12px; padding: 8px 4px; background: #a8e3f0; }
+  .shop-card button.owned { background: #cdeccd; color: #3d6b3d; }
+  .shop-card button.equipped { background: #ffd9a0; }
+
+  /* room */
+  #roomPreview { width: 100%; max-width: 320px; border-radius: 20px; min-height: 220px; padding: 14px; margin-bottom: 12px; display: flex; flex-wrap: wrap; align-content: flex-end; gap: 10px; }
+  #roomPreview .furniture-icon { font-size: 30px; background: rgba(255,255,255,0.75); border-radius: 12px; padding: 6px 10px; }
+  #roomEmpty { text-align: center; color: #6b5a48; font-size: 13px; width: 100%; background: rgba(255,255,255,0.6); border-radius: 12px; padding: 10px; }
+
+  /* family tree */
+  #familyList { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 8px; }
+  .family-row { background: #fff; border-radius: 14px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); font-size: 13px; }
+  .family-row.current { background: #ffe9d6; font-weight: bold; }
+  .family-row .gen { color: #8a7560; font-size: 11px; white-space: nowrap; }
+  .family-row .name { flex: 1; text-align: center; }
+  .family-row .love { white-space: nowrap; }
+
+  .bg-park { background: linear-gradient(160deg,#cdeccd 0%,#a8e3c0 100%); }
+  .bg-night { background: linear-gradient(160deg,#2b2f6b 0%,#5b4fa8 100%); }
+  .bg-flower { background: linear-gradient(160deg,#ffd9e6 0%,#ffb6d9 100%); }
+  .bg-snow { background: linear-gradient(160deg,#eaf6ff 0%,#cfe8f7 100%); }
+  .bg-candy { background: linear-gradient(160deg,#ffe2f5 0%,#ffd1ec 50%, #d8c8ff 100%); }
+
+  /* minigame hub */
+  .game-list { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+  .game-card { background: #fff; border-radius: 18px; padding: 12px; display: flex; align-items: center; gap: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+  .game-card .icon { font-size: 34px; }
+  .game-card .info { flex: 1; }
+  .game-card .info .title { font-weight: bold; font-size: 14px; }
+  .game-card .info .desc { font-size: 11px; color: #8a7560; }
+  .game-card button { padding: 10px 12px; font-size: 12px; background: #a8e3f0; }
+
+  /* modal */
+  #modalOverlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+  #modalOverlay.show { display: flex; }
+  #modalBox { background: #fff7ec; border-radius: 20px; padding: 18px; width: 100%; max-width: 360px; max-height: 88vh; overflow: auto; position: relative; }
+  #modalClose { position: absolute; top: 10px; right: 10px; background: #f1e4d4; width: 32px; height: 32px; border-radius: 50%; font-size: 14px; padding: 0; line-height: 1; }
+  #modalContent { margin-top: 10px; }
+  .modal-title { font-size: 16px; font-weight: bold; text-align: center; margin-bottom: 8px; }
+  .game-msg { text-align: center; font-size: 13px; color: #8a7560; min-height: 18px; margin: 8px 0; }
+  .game-result { text-align: center; font-size: 15px; font-weight: bold; margin: 10px 0; }
+  .replay-btn { display: block; margin: 10px auto 0; background: #ffd9a0; padding: 10px 18px; font-size: 13px; }
+
+  /* breeding gacha */
+  .gacha-list { display: flex; flex-direction: column; gap: 10px; }
+  .gacha-card { border: 3px solid #ddd; border-radius: 16px; padding: 10px 12px; display: flex; align-items: center; gap: 8px; background: #fff; }
+  .gacha-rarity { font-size: 11px; font-weight: bold; padding: 4px 8px; border-radius: 10px; white-space: nowrap; }
+  .gacha-name { flex: 1; font-size: 14px; font-weight: bold; }
+  .gacha-pick { font-size: 12px; padding: 8px 10px; background: #ffe9d6; white-space: nowrap; }
+
+  .memory-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .memory-card {
+    aspect-ratio: 1; border-radius: 12px; background: #d6c8f5; font-size: 22px;
+    display: flex; align-items: center; justify-content: center; padding: 0;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.08); transition: transform 0.15s ease, background 0.15s ease;
+  }
+  .memory-card.flipped, .memory-card.matched { background: #fff7ec; }
+  .memory-card.matched { opacity: 0.55; }
+  .memory-card:active { transform: scale(0.92); }
+
+  .slide-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 220px; margin: 0 auto; }
+  .slide-tile {
+    aspect-ratio: 1; border-radius: 10px; background: #ffd9a0; font-size: 22px; font-weight: bold;
+    display: flex; align-items: center; justify-content: center; padding: 0;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.08);
+  }
+  .slide-tile.blank { background: transparent; box-shadow: none; }
+
+  #catchCanvas { touch-action: none; background: linear-gradient(180deg,#cdeccd,#eaf6ff); border-radius: 14px; display: block; margin: 0 auto; max-width: 100%; }
+
+  .diff-list { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+  .diff-pick { padding: 12px; font-size: 14px; background: #a8e3f0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="hud-item">🌰 <span id="coinNum">0</span></div>
+    <div class="hud-item">⭐ Lv.<span id="lvNumTop">1</span></div>
+    <div class="hud-item" id="childTag"></div>
+    <button id="muteBtn" class="hud-item">🔊</button>
+  </div>
+
+  <header>
+    <h1>ジンジャーをそだてよう!</h1>
+    <div class="sub">Rioの相棒 ジンジャーと なかよくおせわしよう</div>
+  </header>
+
+  <section id="screen-care" class="screen active">
+    <div id="stage">
+      <svg id="shogarago" viewBox="0 0 300 320" xmlns="http://www.w3.org/2000/svg">
+        <g id="feet">
+          <ellipse cx="118" cy="278" rx="20" ry="13" fill="#d9b48f"/>
+          <ellipse cx="182" cy="278" rx="20" ry="13" fill="#d9b48f"/>
+          <polygon points="106,280 111,271 116,280" fill="#fbeede"/>
+          <polygon points="118,282 123,271 128,282" fill="#fbeede"/>
+          <polygon points="130,280 135,271 140,280" fill="#fbeede"/>
+          <polygon points="170,280 175,271 180,280" fill="#fbeede"/>
+          <polygon points="182,282 187,271 192,282" fill="#fbeede"/>
+          <polygon points="194,280 199,271 204,280" fill="#fbeede"/>
+        </g>
+
+        <g id="wingLeft">
+          <path d="M70,205 Q28,185 33,142 Q38,108 76,120 Q98,131 92,172 Q86,198 70,205 Z" fill="#e3b98f"/>
+          <polygon points="38,150 22,147 36,134" fill="#fbeede"/>
+          <polygon points="40,171 23,173 38,159" fill="#fbeede"/>
+          <polygon points="49,192 34,199 45,180" fill="#fbeede"/>
+        </g>
+        <g id="wingRight">
+          <path d="M230,205 Q272,185 267,142 Q262,108 224,120 Q202,131 208,172 Q214,198 230,205 Z" fill="#e3b98f"/>
+          <polygon points="262,150 278,147 264,134" fill="#fbeede"/>
+          <polygon points="260,171 277,173 262,159" fill="#fbeede"/>
+          <polygon points="251,192 266,199 255,180" fill="#fbeede"/>
+        </g>
+
+        <g id="earLeft" transform="rotate(-15 70 80)">
+          <ellipse cx="70" cy="75" rx="34" ry="46" fill="#f3e3cf"/>
+          <ellipse cx="72" cy="82" rx="18" ry="28" fill="#f4a9b8"/>
+        </g>
+        <g id="earRight" transform="rotate(15 230 80)">
+          <ellipse cx="230" cy="75" rx="34" ry="46" fill="#f3e3cf"/>
+          <ellipse cx="228" cy="82" rx="18" ry="28" fill="#f4a9b8"/>
+        </g>
+
+        <ellipse id="head" cx="150" cy="178" rx="98" ry="92" fill="#fdf8f0" stroke="#f0e2cc" stroke-width="2"/>
+
+        <g id="ribbon" class="accessory">
+          <path d="M52,52 L74,68 L52,84 Z" fill="#f4a9b8"/>
+          <path d="M96,52 L74,68 L96,84 Z" fill="#f4a9b8"/>
+          <circle cx="74" cy="68" r="7" fill="#e8889c"/>
+        </g>
+        <g id="crown" class="accessory">
+          <polygon points="123,58 133,32 150,52 167,32 177,58" fill="#ffd76b" stroke="#e8b93f" stroke-width="2"/>
+          <circle cx="150" cy="42" r="4" fill="#fff3c0"/>
+        </g>
+        <g id="horns" class="accessory">
+          <polygon points="108,76 96,38 120,68" fill="#7a2424" stroke="#ffd76b" stroke-width="1.5"/>
+          <polygon points="192,76 204,38 180,68" fill="#7a2424" stroke="#ffd76b" stroke-width="1.5"/>
+        </g>
+        <g id="halo" class="accessory">
+          <path d="M108,48 l3,-9 3,9 9,3 -9,3 -3,9 -3,-9 -9,-3 z" fill="#ffb3c6"/>
+          <path d="M146,26 l3,-9 3,9 9,3 -9,3 -3,9 -3,-9 -9,-3 z" fill="#bbdefb"/>
+          <path d="M182,30 l3,-9 3,9 9,3 -9,3 -3,9 -3,-9 -9,-3 z" fill="#ffe9a8"/>
+          <path d="M206,52 l3,-9 3,9 9,3 -9,3 -3,9 -3,-9 -9,-3 z" fill="#c8e6c9"/>
+        </g>
+
+        <ellipse cx="113" cy="183" rx="32" ry="36" fill="#a98568" opacity="0.55"/>
+        <ellipse cx="187" cy="183" rx="32" ry="36" fill="#a98568" opacity="0.55"/>
+
+        <g id="eyesOpen">
+          <circle cx="113" cy="186" r="21" fill="#1a1a1a"/>
+          <circle cx="187" cy="186" r="21" fill="#1a1a1a"/>
+          <circle cx="105" cy="177" r="6" fill="#fff" opacity="0.9"/>
+          <circle cx="179" cy="177" r="6" fill="#fff" opacity="0.9"/>
+        </g>
+        <g id="eyelids">
+          <path d="M90,185 Q113,171 136,185" stroke="#3a2c20" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <path d="M164,185 Q187,171 210,185" stroke="#3a2c20" stroke-width="5" fill="none" stroke-linecap="round"/>
+        </g>
+
+        <ellipse cx="150" cy="216" rx="9" ry="6" fill="#f7c9c9"/>
+        <path id="mouth" d="M132,225 Q150,235 168,225" stroke="#5a4634" stroke-width="4" fill="none" stroke-linecap="round"/>
+
+        <g id="tears">
+          <path d="M97,208 q-6,10 0,16 q6,-6 0,-16" fill="#9fd4f5"/>
+          <path d="M203,208 q6,10 0,16 q-6,-6 0,-16" fill="#9fd4f5"/>
+        </g>
+
+        <g id="sparkle">
+          <path d="M55,135 l4,-12 4,12 12,4 -12,4 -4,12 -4,-12 -12,-4 z" fill="#fff3b0"/>
+          <path d="M245,145 l3,-9 3,9 9,3 -9,3 -3,9 -3,-9 -9,-3 z" fill="#fff3b0"/>
+        </g>
+
+        <g id="zzz">
+          <text x="208" y="105" font-size="28" fill="#8aa6c1" font-family="sans-serif" font-weight="bold">Z</text>
+          <text x="224" y="84" font-size="20" fill="#8aa6c1" font-family="sans-serif" font-weight="bold">z</text>
+          <text x="235" y="68" font-size="14" fill="#8aa6c1" font-family="sans-serif" font-weight="bold">z</text>
+        </g>
+
+        <g id="markNonbiri" class="accessory">
+          <circle cx="84" cy="202" r="6" fill="#8bc78b"/>
+          <circle cx="96" cy="202" r="6" fill="#8bc78b"/>
+          <circle cx="84" cy="214" r="6" fill="#8bc78b"/>
+          <circle cx="96" cy="214" r="6" fill="#8bc78b"/>
+          <line x1="90" y1="214" x2="90" y2="224" stroke="#6ba36b" stroke-width="2"/>
+        </g>
+        <g id="markSunao" class="accessory">
+          <path d="M90,218 C78,206 78,196 86,196 C90,196 90,200 90,202 C90,200 90,196 94,196 C102,196 102,206 90,218 Z" fill="#f08a9e"/>
+        </g>
+        <g id="markAkarui" class="accessory">
+          <path d="M210,196 l4,-12 4,12 12,4 -12,4 -4,12 -4,-12 -12,-4 z" fill="#ffd76b"/>
+        </g>
+        <g id="markFuryo" class="accessory">
+          <rect x="198" y="200" width="24" height="12" rx="5" fill="#f3e3cf" stroke="#c9b48f" stroke-width="1.5"/>
+          <line x1="204" y1="200" x2="200" y2="212" stroke="#c9b48f" stroke-width="1.5"/>
+          <line x1="212" y1="200" x2="208" y2="212" stroke="#c9b48f" stroke-width="1.5"/>
+          <line x1="220" y1="200" x2="216" y2="212" stroke="#c9b48f" stroke-width="1.5"/>
+        </g>
+        <g id="glassesMajime" class="accessory">
+          <circle cx="113" cy="186" r="24" fill="none" stroke="#5a4634" stroke-width="3"/>
+          <circle cx="187" cy="186" r="24" fill="none" stroke="#5a4634" stroke-width="3"/>
+          <line x1="137" y1="186" x2="163" y2="186" stroke="#5a4634" stroke-width="3"/>
+        </g>
+      </svg>
+      <div id="bubble" class="bubble"></div>
+      <div id="particles"></div>
+    </div>
+
+    <div id="statsPanel">
+      <div class="stat-row">
+        <div class="stat-icon">🍖</div>
+        <div class="bar"><div class="fill" id="satietyFill" style="width:100%"></div></div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-icon">💛</div>
+        <div class="bar"><div class="fill" id="happinessFill" style="width:100%"></div></div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-icon">😴</div>
+        <div class="bar"><div class="fill" id="energyFill" style="width:100%"></div></div>
+      </div>
+    </div>
+
+    <div id="levelBox">
+      <div>⭐ Lv.<span id="lvNum">1</span></div>
+      <div class="bar small"><div class="fill" id="loveFill" style="width:0%"></div></div>
+    </div>
+
+    <div id="buttons">
+      <button id="feedBtn">🍖 ごはん<span class="cost-tag">🌰6</span></button>
+      <button id="playBtn">🎈 あそぶ<span class="cost-tag">🌰10</span></button>
+      <button id="petBtn">🤚 なでる<span class="cost-tag">🌰4</span></button>
+      <button id="sleepBtn">💤 おやすみ</button>
+      <button id="doctorBtn" style="display:none">🏥 おいしゃさん<span class="cost-tag">🌰20</span></button>
+      <button id="breedBtn" disabled>🐣 はんしょくさせる(Lv7で解放)</button>
+    </div>
+
+    <div id="resetLink">さいしょから やりなおす</div>
+  </section>
+
+  <section id="screen-games" class="screen">
+    <h2 class="screen-title">🎮 ミニゲーム</h2>
+    <div class="game-list">
+      <div class="game-card">
+        <div class="icon">🧠</div>
+        <div class="info"><div class="title">しんけいすいじゃく</div><div class="desc">ペアを見つけてどんぐりGET</div></div>
+        <button data-game="memory">あそぶ</button>
+      </div>
+      <div class="game-card">
+        <div class="icon">🧩</div>
+        <div class="info"><div class="title">スライドパズル</div><div class="desc">絵を完成させよう</div></div>
+        <button data-game="slide">あそぶ</button>
+      </div>
+      <div class="game-card">
+        <div class="icon">🌰</div>
+        <div class="info"><div class="title">どんぐりキャッチ</div><div class="desc">落ちてくる実をキャッチ!</div></div>
+        <button data-game="catch">あそぶ</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-shop" class="screen">
+    <h2 class="screen-title">🛍️ おみせ</h2>
+    <div class="shop-tabs">
+      <button id="shopTabBg" class="active">🌄 はいけい</button>
+      <button id="shopTabFurniture">🪑 かぐ</button>
+    </div>
+    <div class="shop-grid" id="shopGrid"></div>
+  </section>
+
+  <section id="screen-room" class="screen">
+    <h2 class="screen-title">🛋️ ジンジャーのおへや</h2>
+    <div id="roomPreview"></div>
+  </section>
+
+  <section id="screen-family" class="screen">
+    <h2 class="screen-title">🌳 かけいず</h2>
+    <div id="familyList"></div>
+  </section>
+
+  <nav id="bottomNav">
+    <button data-screen="care" class="active">🏠<br>おせわ</button>
+    <button data-screen="games">🎮<br>ミニゲーム</button>
+    <button data-screen="shop">🛍️<br>おみせ</button>
+    <button data-screen="room">🛋️<br>おへや</button>
+    <button data-screen="family">🌳<br>かけいず</button>
+  </nav>
+</div>
+
+<div id="modalOverlay">
+  <div id="modalBox">
+    <button id="modalClose">✕</button>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var SAVE_KEY = "shogarago_save_v1";
+  var TICK_MS = 3000;
+  var DECAY = 1;
+  var DECAY_SLEEP = 0.2;
+  var ENERGY_REGEN = 3;
+  var COIN_PER_TICK = 1 / 7;
+  var DAILY_BONUS = 15;
+
+  var FEED_COST = 6, PLAY_COST = 10, PET_COST = 4, DOCTOR_COST = 20;
+  var ILLNESS_DELAY_MS = 10 * 60 * 1000;
+  var DEATH_DELAY_MS = 60 * 60 * 1000;
+
+  var BACKGROUNDS = [
+    { id: "park", name: "こうえん", icon: "🌳", cost: 0 },
+    { id: "flower", name: "おはなばたけ", icon: "🌸", cost: 35 },
+    { id: "night", name: "ほしぞら", icon: "🌙", cost: 25 },
+    { id: "snow", name: "ゆきの日", icon: "❄️", cost: 45 },
+    { id: "candy", name: "おかしの国", icon: "🍬", cost: 60 }
+  ];
+  var FURNITURE = [
+    { id: "cushion", name: "ふかふかクッション", icon: "🛋️", cost: 15 },
+    { id: "plant", name: "はちうえ", icon: "🪴", cost: 20 },
+    { id: "lamp", name: "まるいランプ", icon: "💡", cost: 18 },
+    { id: "shelf", name: "ほんだな", icon: "📚", cost: 25 },
+    { id: "toybox", name: "おもちゃばこ", icon: "🧸", cost: 22 },
+    { id: "bed", name: "おやすみベッド", icon: "🛏️", cost: 30 }
+  ];
+
+  var defaultState = {
+    satiety: 100,
+    happiness: 100,
+    energy: 100,
+    love: 0,
+    sleeping: false,
+    lastUpdate: Date.now(),
+    firstRun: true,
+    coins: 30,
+    ownedBackgrounds: ["park"],
+    ownedFurniture: [],
+    equippedBackground: "park",
+    lastBonusDate: null,
+    generation: 1,
+    childName: "",
+    lineage: [],
+    actionCounts: { feed: 0, play: 0, pet: 0, neglect: 0 },
+    perfectCare: true,
+    legendaryStreak: 0,
+    colorIndex: null,
+    secretTrait: null,
+    sick: false,
+    criticalSince: null,
+    sickSince: null,
+    muted: false
+  };
+
+  var state = loadState();
+
+  var els = {
+    app: document.getElementById("app"),
+    svg: document.getElementById("shogarago"),
+    stage: document.getElementById("stage"),
+    mouth: document.getElementById("mouth"),
+    bubble: document.getElementById("bubble"),
+    particles: document.getElementById("particles"),
+    satietyFill: document.getElementById("satietyFill"),
+    happinessFill: document.getElementById("happinessFill"),
+    energyFill: document.getElementById("energyFill"),
+    loveFill: document.getElementById("loveFill"),
+    lvNum: document.getElementById("lvNum"),
+    lvNumTop: document.getElementById("lvNumTop"),
+    coinNum: document.getElementById("coinNum"),
+    childTag: document.getElementById("childTag"),
+    muteBtn: document.getElementById("muteBtn"),
+    feedBtn: document.getElementById("feedBtn"),
+    playBtn: document.getElementById("playBtn"),
+    petBtn: document.getElementById("petBtn"),
+    sleepBtn: document.getElementById("sleepBtn"),
+    breedBtn: document.getElementById("breedBtn"),
+    doctorBtn: document.getElementById("doctorBtn"),
+    resetLink: document.getElementById("resetLink"),
+    familyList: document.getElementById("familyList"),
+    shopGrid: document.getElementById("shopGrid"),
+    shopTabBg: document.getElementById("shopTabBg"),
+    shopTabFurniture: document.getElementById("shopTabFurniture"),
+    roomPreview: document.getElementById("roomPreview"),
+    bottomNav: document.getElementById("bottomNav"),
+    modalOverlay: document.getElementById("modalOverlay"),
+    modalContent: document.getElementById("modalContent"),
+    modalClose: document.getElementById("modalClose")
+  };
+
+  var mouthPaths = {
+    happy: "M128,222 Q150,240 172,222",
+    normal: "M132,225 Q150,235 168,225",
+    hungry: "M132,230 Q150,218 168,230",
+    sad: "M130,232 Q150,214 170,232",
+    tired: "M134,227 Q150,231 166,227",
+    sleeping: "M138,224 Q150,228 162,224",
+    sick: "M130,230 Q150,222 170,230"
+  };
+
+  var feedMessages = ["もぐもぐ!おいしい!", "やった、ごはんだ!", "もっとちょうだい!"];
+  var playMessages = ["たのしいね!", "もっとあそぼう!", "きゃっきゃ!"];
+  var petMessages = ["うれしいな…", "なでなで、きもちいい", "えへへ"];
+  var tapMessages = ["ぴょこっ!", "なに?", "うふふ"];
+  var hungryMessages = ["おなかすいたよ…", "ごはんまだ?"];
+  var sadMessages = ["さみしいな…", "かまってほしいよ"];
+  var tiredMessages = ["ねむいよ…", "ふわぁ…"];
+  var sleepMsg = "おやすみ…zzz";
+  var wakeMsg = "おはよう!";
+  var levelUpMsg = "なかよしレベルが あがった!";
+  var breedReadyMsg = "そろそろ おわかれだね。わたしの こどもが うまれるから、だいじに そだててね";
+
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+  function todayStr() { var d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return Object.assign({}, defaultState);
+      var parsed = JSON.parse(raw);
+      var merged = Object.assign({}, defaultState, parsed);
+      merged.ownedBackgrounds = parsed.ownedBackgrounds || ["park"];
+      merged.ownedFurniture = parsed.ownedFurniture || [];
+      merged.lineage = parsed.lineage || [];
+      merged.actionCounts = parsed.actionCounts || { feed: 0, play: 0, pet: 0, neglect: 0 };
+      return merged;
+    } catch (e) {
+      return Object.assign({}, defaultState);
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    } catch (e) { /* ignore (e.g. private mode) */ }
+  }
+
+  function applyElapsedDecay() {
+    var now = Date.now();
+    var elapsedMs = now - (state.lastUpdate || now);
+    if (elapsedMs < 0) elapsedMs = 0;
+    var ticks = Math.floor(elapsedMs / TICK_MS);
+    if (ticks > 0) {
+      if (state.sleeping) {
+        state.energy = clamp(state.energy + ticks * ENERGY_REGEN, 0, 100);
+        state.satiety = clamp(state.satiety - ticks * DECAY_SLEEP, 0, 100);
+        state.happiness = clamp(state.happiness - ticks * DECAY_SLEEP, 0, 100);
+        if (state.energy >= 100) state.sleeping = false;
+      } else {
+        state.satiety = clamp(state.satiety - ticks * DECAY, 0, 100);
+        state.happiness = clamp(state.happiness - ticks * DECAY, 0, 100);
+        state.energy = clamp(state.energy - ticks * DECAY, 0, 100);
+      }
+      state.coins += ticks * COIN_PER_TICK;
+    }
+    state.lastUpdate = now;
+    checkHealthStatus();
+  }
+
+  function applyDailyBonus() {
+    var today = todayStr();
+    if (state.lastBonusDate !== today) {
+      var isFirstEver = !state.lastBonusDate;
+      state.lastBonusDate = today;
+      state.coins += DAILY_BONUS;
+      saveState();
+      if (!isFirstEver) {
+        setTimeout(function () {
+          showBubble("きょうのボーナス!🌰+" + DAILY_BONUS);
+          spawnParticle("🌰");
+        }, 900);
+      }
+    }
+  }
+
+  var LEVEL_THRESHOLDS = [0, 60, 150, 270, 420, 600, 810];
+  var MAX_LEVEL = LEVEL_THRESHOLDS.length;
+
+  function getLevel(love) {
+    var lv = 1;
+    for (var i = LEVEL_THRESHOLDS.length - 1; i >= 0; i--) {
+      if (love >= LEVEL_THRESHOLDS[i]) { lv = i + 1; break; }
+    }
+    return lv;
+  }
+
+  function getLevelProgress(love, lv) {
+    if (lv >= MAX_LEVEL) return 1;
+    var base = LEVEL_THRESHOLDS[lv - 1];
+    var next = LEVEL_THRESHOLDS[lv];
+    return (love - base) / (next - base);
+  }
+
+  function canBreed() { return getLevel(state.love) === MAX_LEVEL; }
+
+  function getMood() {
+    if (state.sleeping) return "sleeping";
+    if (state.sick) return "sick";
+    if (state.satiety <= 15) return "hungry";
+    if (state.happiness <= 15) return "sad";
+    if (state.energy <= 15) return "tired";
+    if (state.happiness >= 80 && state.satiety >= 50) return "happy";
+    return "normal";
+  }
+
+  function bgClass(id) { return "bg-" + id; }
+
+  function applyBackgroundVisual(el) {
+    BACKGROUNDS.forEach(function (b) { el.classList.remove(bgClass(b.id)); });
+    el.classList.add(bgClass(state.equippedBackground));
+  }
+
+  function updateUI() {
+    els.satietyFill.style.width = state.satiety + "%";
+    els.happinessFill.style.width = state.happiness + "%";
+    els.energyFill.style.width = state.energy + "%";
+    els.coinNum.textContent = Math.floor(state.coins);
+    var personality = computePersonality();
+    els.childTag.textContent = "🐣 " + (state.childName || "ジンジャー") + "(" + state.generation + "代目・" + personality + ")";
+
+    if (state.satiety < 30 || state.happiness < 30 || state.energy < 30) state.perfectCare = false;
+
+    els.svg.classList.remove("rarity-0", "rarity-1", "rarity-2", "rarity-3", "rarity-4", "secret-dragon", "secret-mystery");
+    if (state.colorIndex !== null && state.colorIndex !== undefined) els.svg.classList.add("rarity-" + state.colorIndex);
+    if (state.secretTrait) els.svg.classList.add("secret-" + state.secretTrait);
+
+    els.svg.classList.remove("p-nonbiri", "p-akarui", "p-sunao", "p-furyo", "p-majime");
+    els.svg.classList.add(PERSONALITY_CLASS[personality]);
+
+    var lv = getLevel(state.love);
+    els.lvNum.textContent = lv;
+    els.lvNumTop.textContent = lv;
+    els.loveFill.style.width = clamp(getLevelProgress(state.love, lv) * 100, 0, 100) + "%";
+    els.app.classList.remove("lv-2", "lv-3", "lv-4", "lv-5", "lv-6", "lv-7");
+    for (var lvClass = 2; lvClass <= lv; lvClass++) els.app.classList.add("lv-" + lvClass);
+    els.breedBtn.disabled = !(canBreed() && !state.sick);
+    els.doctorBtn.style.display = state.sick ? "" : "none";
+
+    var mood = getMood();
+    setMood(mood);
+    els.mouth.setAttribute("d", mouthPaths[mood] || mouthPaths.normal);
+
+    els.sleepBtn.textContent = state.sleeping ? "☀️ おはよう" : "💤 おやすみ";
+    els.sleepBtn.disabled = state.sick;
+    [els.feedBtn, els.playBtn, els.petBtn].forEach(function (b) {
+      b.disabled = state.sleeping || state.sick;
+    });
+
+    applyBackgroundVisual(els.stage);
+  }
+
+  var bubbleTimer = null;
+  function showBubble(text) {
+    clearTimeout(bubbleTimer);
+    els.bubble.textContent = text;
+    els.bubble.classList.add("show");
+    bubbleTimer = setTimeout(function () {
+      els.bubble.classList.remove("show");
+    }, 2200);
+  }
+
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  function spawnParticle(emoji) {
+    var p = document.createElement("div");
+    p.className = "particle";
+    p.textContent = emoji;
+    p.style.left = (40 + Math.random() * 60) + "%";
+    p.style.top = (30 + Math.random() * 20) + "%";
+    els.particles.appendChild(p);
+    setTimeout(function () { p.remove(); }, 1400);
+  }
+
+  var currentMoodClass = null;
+  function setMood(mood) {
+    var next = "mood-" + mood;
+    if (currentMoodClass === next) return;
+    if (currentMoodClass) els.svg.classList.remove(currentMoodClass);
+    els.svg.classList.add(next);
+    currentMoodClass = next;
+  }
+
+  function playAnim(type) {
+    els.svg.classList.remove("anim-bounce", "anim-wiggle");
+    void els.svg.getBoundingClientRect();
+    els.svg.classList.add(type);
+    setTimeout(function () { els.svg.classList.remove(type); }, 650);
+  }
+
+  function addLove(amount) {
+    var before = getLevel(state.love);
+    state.love += amount;
+    var after = getLevel(state.love);
+    if (after > before) {
+      var msg = (after === MAX_LEVEL) ? breedReadyMsg : levelUpMsg;
+      setTimeout(function () { showBubble(msg); spawnParticle("⭐"); }, 600);
+    }
+  }
+
+  function notEnoughCoins() {
+    showBubble("どんぐりが足りないよ!ミニゲームで稼ごう");
+    spawnParticle("❓");
+  }
+
+  function doFeed() {
+    if (state.sleeping || state.sick) return;
+    if (state.coins < FEED_COST) { notEnoughCoins(); return; }
+    state.coins -= FEED_COST;
+    state.satiety = clamp(state.satiety + 25, 0, 100);
+    state.happiness = clamp(state.happiness + 5, 0, 100);
+    state.actionCounts.feed++;
+    addLove(4);
+    playAnim("anim-bounce");
+    spawnParticle("🍖");
+    showBubble(pick(feedMessages));
+    updateUI();
+    saveState();
+  }
+
+  function doPlay() {
+    if (state.sleeping || state.sick) return;
+    if (state.coins < PLAY_COST) { notEnoughCoins(); return; }
+    state.coins -= PLAY_COST;
+    state.happiness = clamp(state.happiness + 18, 0, 100);
+    state.satiety = clamp(state.satiety - 8, 0, 100);
+    state.energy = clamp(state.energy - 8, 0, 100);
+    state.actionCounts.play++;
+    addLove(8);
+    playAnim("anim-wiggle");
+    spawnParticle("🎈");
+    showBubble(pick(playMessages));
+    updateUI();
+    saveState();
+  }
+
+  function doPet() {
+    if (state.sleeping || state.sick) return;
+    if (state.coins < PET_COST) { notEnoughCoins(); return; }
+    state.coins -= PET_COST;
+    state.happiness = clamp(state.happiness + 12, 0, 100);
+    state.actionCounts.pet++;
+    addLove(5);
+    playAnim("anim-wiggle");
+    spawnParticle("💛");
+    showBubble(pick(petMessages));
+    updateUI();
+    saveState();
+  }
+
+  function doTap() {
+    if (state.sleeping) {
+      showBubble("ぐっすり…");
+      return;
+    }
+    state.happiness = clamp(state.happiness + 4, 0, 100);
+    addLove(2);
+    playAnim("anim-bounce");
+    spawnParticle("💛");
+    showBubble(pick(tapMessages));
+    updateUI();
+    saveState();
+  }
+
+  function toggleSleep() {
+    if (state.sick) return;
+    state.sleeping = !state.sleeping;
+    showBubble(state.sleeping ? sleepMsg : wakeMsg);
+    playAnim("anim-bounce");
+    updateUI();
+    saveState();
+  }
+
+  function resetGame() {
+    if (window.confirm("ジンジャーとの おもいでが ぜんぶ きえちゃうよ。さいしょから やりなおす?")) {
+      try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      state = Object.assign({}, defaultState, { lastUpdate: Date.now(), lastBonusDate: todayStr() });
+      state.actionCounts = { feed: 0, play: 0, pet: 0, neglect: 0 };
+      updateUI();
+      renderShop();
+      renderRoom();
+      renderFamily();
+      promptFirstName();
+    }
+  }
+
+  function promptFirstName() {
+    var name = window.prompt("はじめまして!この子に なまえを つけてあげてね!", "");
+    state.childName = (name || "").trim();
+    state.firstRun = false;
+    state.actionCounts = { feed: 0, play: 0, pet: 0, neglect: 0 };
+    state.perfectCare = true;
+    state.colorIndex = null;
+    state.secretTrait = (Math.random() < 0.01) ? "mystery" : null;
+    showBubble((state.childName || "ジンジャー") + "だよ。なかよくしてね!");
+    updateUI();
+    saveState();
+  }
+
+  function checkHealthStatus() {
+    if (state.sleeping) return;
+    var now = Date.now();
+    var critical = (state.satiety <= 0 || state.happiness <= 0 || state.energy <= 0);
+    if (critical) {
+      if (!state.criticalSince) state.criticalSince = now;
+      if (!state.sick && (now - state.criticalSince) >= ILLNESS_DELAY_MS) {
+        state.sick = true;
+        state.sickSince = now;
+        showBubble("ぐったり…びょうきに なっちゃった。おいしゃさんを よんでね");
+        spawnParticle("🤒");
+      }
+    } else if (!state.sick) {
+      state.criticalSince = null;
+    }
+    if (state.sick && (now - state.sickSince) >= DEATH_DELAY_MS) {
+      handleGoneForever();
+    }
+  }
+
+  function doDoctor() {
+    if (!state.sick) return;
+    if (state.coins < DOCTOR_COST) { notEnoughCoins(); return; }
+    state.coins -= DOCTOR_COST;
+    state.sick = false;
+    state.criticalSince = null;
+    state.sickSince = null;
+    state.satiety = clamp(state.satiety + 50, 0, 100);
+    state.happiness = clamp(state.happiness + 50, 0, 100);
+    state.energy = clamp(state.energy + 50, 0, 100);
+    showBubble("げんきに なったよ!ありがとう");
+    spawnParticle("💉");
+    updateUI();
+    saveState();
+  }
+
+  function handleGoneForever() {
+    var ranAway = Math.random() < 0.5;
+    var msg = ranAway
+      ? (state.childName || "ジンジャー") + "は ある日 こっそり おうちを でて いってしまいました…またどこかで げんきに しているかな。"
+      : (state.childName || "ジンジャー") + "は ながい ねむりに つきました。そらの うえで きっと げんきに しているよ。";
+    state.lineage.push({
+      generation: state.generation,
+      name: state.childName || "ジンジャー",
+      finalLove: state.love,
+      date: todayStr(),
+      personality: computePersonality(),
+      perfectCare: false,
+      colorIndex: state.colorIndex,
+      secretTrait: state.secretTrait,
+      gone: ranAway ? "runaway" : "passed"
+    });
+    state.generation = 1;
+    state.childName = "";
+    state.satiety = defaultState.satiety;
+    state.happiness = defaultState.happiness;
+    state.energy = defaultState.energy;
+    state.love = defaultState.love;
+    state.sleeping = false;
+    state.sick = false;
+    state.criticalSince = null;
+    state.sickSince = null;
+    state.actionCounts = { feed: 0, play: 0, pet: 0, neglect: 0 };
+    state.perfectCare = true;
+    state.colorIndex = null;
+    state.legendaryStreak = 0;
+    state.secretTrait = (Math.random() < 0.01) ? "mystery" : null;
+    state.lastUpdate = Date.now();
+    updateUI();
+    renderFamily();
+    saveState();
+    window.alert(msg);
+    promptWelcomeNewChild();
+  }
+
+  function promptWelcomeNewChild() {
+    var name = window.prompt("あたらしい こを おうちに おむかえしよう!なまえを つけてあげてね", "");
+    state.childName = (name || "").trim();
+    showBubble((state.childName || "ジンジャー") + "だよ。よろしくね!");
+    updateUI();
+    saveState();
+  }
+
+  var PERSONALITY_CLASS = { "のんびり": "p-nonbiri", "あかるい": "p-akarui", "すなお": "p-sunao", "ふりょう": "p-furyo", "まじめ": "p-majime" };
+
+  function computePersonality() {
+    var c = state.actionCounts;
+    var max = Math.max(c.feed, c.play, c.pet, c.neglect);
+    if (max === 0) return "まじめ";
+    var ties = [];
+    if (c.feed === max) ties.push("のんびり");
+    if (c.play === max) ties.push("あかるい");
+    if (c.pet === max) ties.push("すなお");
+    if (c.neglect === max) ties.push("ふりょう");
+    return ties.length > 1 ? "まじめ" : ties[0];
+  }
+
+  /* ---------- bgm ---------- */
+  var audioCtx = null, bgmGain = null, bgmPlaying = false, bgmTimer = null;
+  var BGM_NOTES = [
+    [261.63, 0.28], [329.63, 0.28], [392.00, 0.28], [329.63, 0.28],
+    [349.23, 0.28], [392.00, 0.28], [440.00, 0.28], [392.00, 0.28],
+    [349.23, 0.28], [329.63, 0.28], [293.66, 0.28], [261.63, 0.5]
+  ];
+
+  function ensureAudioCtx() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      bgmGain = audioCtx.createGain();
+      bgmGain.connect(audioCtx.destination);
+    }
+    bgmGain.gain.value = state.muted ? 0 : 0.06;
+  }
+
+  function playBgmLoop() {
+    var t = audioCtx.currentTime;
+    BGM_NOTES.forEach(function (note) {
+      var osc = audioCtx.createOscillator();
+      var noteGain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = note[0];
+      noteGain.gain.setValueAtTime(0, t);
+      noteGain.gain.linearRampToValueAtTime(0.8, t + 0.02);
+      noteGain.gain.linearRampToValueAtTime(0, t + note[1] * 0.9);
+      osc.connect(noteGain);
+      noteGain.connect(bgmGain);
+      osc.start(t);
+      osc.stop(t + note[1]);
+      t += note[1];
+    });
+    var total = BGM_NOTES.reduce(function (s, n) { return s + n[1]; }, 0);
+    bgmTimer = setTimeout(playBgmLoop, total * 1000);
+  }
+
+  function startBgm() {
+    if (bgmPlaying) return;
+    bgmPlaying = true;
+    playBgmLoop();
+  }
+
+  function toggleMute() {
+    state.muted = !state.muted;
+    ensureAudioCtx();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    startBgm();
+    els.muteBtn.textContent = state.muted ? "🔇" : "🔊";
+    saveState();
+  }
+
+  function unlockAudioOnce() {
+    ensureAudioCtx();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    startBgm();
+    document.removeEventListener("pointerdown", unlockAudioOnce);
+  }
+
+  var RARITIES = [
+    { name: "ノーマル", cost: 10, bonus: 0, color: "#cfd8dc" },
+    { name: "レア", cost: 25, bonus: 15, color: "#90caf9" },
+    { name: "スーパーレア", cost: 45, bonus: 35, color: "#ce93d8" },
+    { name: "きせき", cost: 65, bonus: 60, color: "#ffd54f" },
+    { name: "でんせつ", cost: 80, bonus: 100, color: "#ff8a65" }
+  ];
+  var GACHA_WEIGHTS = [50, 28, 14, 6, 2];
+  var GACHA_NAMES = ["ぽてと", "もこ", "ふわり", "きなこ", "ぴの", "ましゅ", "くるみ", "そら", "つき", "はる", "みかん", "あんず"];
+  var LINEAGE_CHANCE = 0.3;
+
+  function rollRarityIndex() {
+    var total = GACHA_WEIGHTS.reduce(function (a, b) { return a + b; }, 0);
+    var r = Math.random() * total;
+    var acc = 0;
+    for (var i = 0; i < GACHA_WEIGHTS.length; i++) {
+      acc += GACHA_WEIGHTS[i];
+      if (r < acc) return i;
+    }
+    return GACHA_WEIGHTS.length - 1;
+  }
+
+  function lineageRarityIndex(finalLove) {
+    var lv = getLevel(finalLove);
+    if (lv >= 7) return 4;
+    if (lv >= 6) return 3;
+    if (lv >= 5) return 2;
+    if (lv >= 3) return 1;
+    return 0;
+  }
+
+  function generateCandidate() {
+    if (state.lineage.length > 0 && Math.random() < LINEAGE_CHANCE) {
+      var rec = pick(state.lineage);
+      return { fromLineage: true, name: rec.name, generation: rec.generation, rarityIndex: lineageRarityIndex(rec.finalLove) };
+    }
+    return { fromLineage: false, name: pick(GACHA_NAMES), rarityIndex: rollRarityIndex() };
+  }
+
+  function doBreed() {
+    if (!canBreed()) return;
+    var candidates = [generateCandidate(), generateCandidate(), generateCandidate()];
+    var html = '<div class="modal-title">けっこんあいてを えらんでね!</div><div class="gacha-list">' +
+      candidates.map(function (c, idx) {
+        var r = RARITIES[c.rarityIndex];
+        var affordable = state.coins >= r.cost;
+        var label = escapeHtml(c.name) + (c.fromLineage ? "(" + c.generation + "代目)" : "");
+        return '<div class="gacha-card" style="border-color:' + r.color + '">' +
+          '<div class="gacha-rarity" style="background:' + r.color + '">' + r.name + '</div>' +
+          '<div class="gacha-name">' + label + '</div>' +
+          '<button class="gacha-pick" data-idx="' + idx + '"' + (affordable ? '' : ' disabled') + '>えらぶ 🌰' + r.cost + '</button>' +
+          '</div>';
+      }).join('') +
+      '</div>';
+    openModal(html);
+    els.modalContent.querySelectorAll(".gacha-pick").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        chooseBreedPartner(candidates[Number(btn.getAttribute("data-idx"))]);
+      });
+    });
+  }
+
+  function chooseBreedPartner(candidate) {
+    var r = RARITIES[candidate.rarityIndex];
+    if (state.coins < r.cost) { notEnoughCoins(); return; }
+    state.coins -= r.cost;
+    closeModal();
+    var newName = window.prompt("あたらしい こに なまえを つけてあげて!", "");
+    state.lineage.push({
+      generation: state.generation,
+      name: state.childName || "ジンジャー",
+      finalLove: state.love,
+      date: todayStr(),
+      personality: computePersonality(),
+      perfectCare: state.perfectCare,
+      colorIndex: state.colorIndex,
+      secretTrait: state.secretTrait
+    });
+    state.generation += 1;
+    state.childName = (newName || "").trim();
+    state.satiety = defaultState.satiety;
+    state.happiness = defaultState.happiness;
+    state.energy = defaultState.energy;
+    state.love = defaultState.love;
+    state.sleeping = false;
+    state.lastUpdate = Date.now();
+    state.coins += r.bonus;
+    state.actionCounts = { feed: 0, play: 0, pet: 0, neglect: 0 };
+    state.perfectCare = true;
+    state.colorIndex = candidate.rarityIndex;
+    state.legendaryStreak = (candidate.rarityIndex === 4) ? state.legendaryStreak + 1 : 0;
+    state.secretTrait = (state.legendaryStreak >= 3) ? "dragon" : (Math.random() < 0.01) ? "mystery" : null;
+    updateUI();
+    renderFamily();
+    showBubble((state.childName || "ジンジャー") + " が うまれたよ!" + (r.bonus > 0 ? "🌰+" + r.bonus + "のおくりもの!" : ""));
+    spawnParticle("🐣");
+    saveState();
+  }
+
+  function tick() {
+    if (state.sleeping) {
+      state.energy = clamp(state.energy + ENERGY_REGEN, 0, 100);
+      state.satiety = clamp(state.satiety - DECAY_SLEEP, 0, 100);
+      state.happiness = clamp(state.happiness - DECAY_SLEEP, 0, 100);
+      if (state.energy >= 100) {
+        state.sleeping = false;
+        showBubble(wakeMsg);
+      }
+    } else {
+      state.satiety = clamp(state.satiety - DECAY, 0, 100);
+      state.happiness = clamp(state.happiness - DECAY, 0, 100);
+      state.energy = clamp(state.energy - DECAY, 0, 100);
+
+      var mood = getMood();
+      if (mood === "hungry" || mood === "sad" || mood === "tired" || mood === "sick") state.actionCounts.neglect++;
+      if (Math.random() < 0.35) {
+        if (mood === "hungry") showBubble(pick(hungryMessages));
+        else if (mood === "sad") showBubble(pick(sadMessages));
+        else if (mood === "tired") showBubble(pick(tiredMessages));
+      }
+    }
+    state.coins += COIN_PER_TICK;
+    state.lastUpdate = Date.now();
+    checkHealthStatus();
+    updateUI();
+    saveState();
+  }
+
+  /* ---------- screen navigation ---------- */
+  function switchScreen(name) {
+    document.querySelectorAll(".screen").forEach(function (s) {
+      s.classList.toggle("active", s.id === "screen-" + name);
+    });
+    document.querySelectorAll("#bottomNav button").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-screen") === name);
+    });
+    if (name === "shop") renderShop();
+    if (name === "room") renderRoom();
+    if (name === "family") renderFamily();
+  }
+  els.bottomNav.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-screen]");
+    if (btn) switchScreen(btn.getAttribute("data-screen"));
+  });
+
+  /* ---------- shop ---------- */
+  var shopTab = "bg";
+  function setShopTab(tab) {
+    shopTab = tab;
+    els.shopTabBg.classList.toggle("active", tab === "bg");
+    els.shopTabFurniture.classList.toggle("active", tab === "furniture");
+    renderShop();
+  }
+  els.shopTabBg.addEventListener("click", function () { setShopTab("bg"); });
+  els.shopTabFurniture.addEventListener("click", function () { setShopTab("furniture"); });
+
+  function renderShop() {
+    var list = shopTab === "bg" ? BACKGROUNDS : FURNITURE;
+    var ownedList = shopTab === "bg" ? state.ownedBackgrounds : state.ownedFurniture;
+    els.shopGrid.innerHTML = "";
+    list.forEach(function (item) {
+      var owned = ownedList.indexOf(item.id) !== -1;
+      var equipped = shopTab === "bg" && state.equippedBackground === item.id;
+      var card = document.createElement("div");
+      card.className = "shop-card";
+      var btnLabel = equipped ? "そうび中" : owned ? (shopTab === "bg" ? "そうびする" : "もってる") : "🌰" + item.cost;
+      card.innerHTML =
+        '<div class="icon">' + item.icon + '</div>' +
+        '<div class="name">' + item.name + '</div>' +
+        '<div class="price">' + (owned ? (shopTab === "bg" ? "" : "こうにゅうずみ") : "🌰 " + item.cost) + '</div>' +
+        '<button>' + btnLabel + '</button>';
+      var btn = card.querySelector("button");
+      if (equipped) btn.classList.add("equipped");
+      else if (owned && shopTab === "furniture") btn.classList.add("owned");
+      btn.addEventListener("click", function () { handleShopClick(item, owned, equipped); });
+      els.shopGrid.appendChild(card);
+    });
+  }
+
+  function handleShopClick(item, owned, equipped) {
+    if (shopTab === "bg") {
+      if (equipped) return;
+      if (owned) {
+        state.equippedBackground = item.id;
+        showBubble(item.name + " にかえたよ!");
+        updateUI();
+        saveState();
+        renderShop();
+        return;
+      }
+      if (state.coins < item.cost) { notEnoughCoins(); return; }
+      state.coins -= item.cost;
+      state.ownedBackgrounds.push(item.id);
+      state.equippedBackground = item.id;
+      showBubble(item.name + " をこうにゅう!");
+      updateUI();
+      saveState();
+      renderShop();
+    } else {
+      if (owned) return;
+      if (state.coins < item.cost) { notEnoughCoins(); return; }
+      state.coins -= item.cost;
+      state.ownedFurniture.push(item.id);
+      showBubble(item.name + " をこうにゅう!");
+      updateUI();
+      saveState();
+      renderShop();
+    }
+  }
+
+  /* ---------- room ---------- */
+  function renderRoom() {
+    els.roomPreview.innerHTML = "";
+    BACKGROUNDS.forEach(function (b) { els.roomPreview.classList.remove(bgClass(b.id)); });
+    els.roomPreview.classList.add(bgClass(state.equippedBackground));
+    if (state.ownedFurniture.length === 0) {
+      var empty = document.createElement("div");
+      empty.id = "roomEmpty";
+      empty.textContent = "まだ かぐが ないよ。おみせで かってみよう!";
+      els.roomPreview.appendChild(empty);
+      return;
+    }
+    state.ownedFurniture.forEach(function (fid) {
+      var item = FURNITURE.find(function (f) { return f.id === fid; });
+      if (!item) return;
+      var icon = document.createElement("div");
+      icon.className = "furniture-icon";
+      icon.textContent = item.icon;
+      els.roomPreview.appendChild(icon);
+    });
+  }
+
+  /* ---------- family tree ---------- */
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function secretBadge(secretTrait, perfectCare, gone) {
+    var badge = "";
+    if (secretTrait === "dragon") badge += " 🐉でんせつ血統";
+    if (secretTrait === "mystery") badge += " 🌈ふしぎな子";
+    if (perfectCare) badge += " ✨かんぺき";
+    if (gone === "runaway") badge += " 🏃おうちをでていった";
+    if (gone === "passed") badge += " 🌙そらのうえ";
+    return badge;
+  }
+
+  function renderFamily() {
+    if (!els.familyList) return;
+    var rows = state.lineage.map(function (rec) {
+      return {
+        generation: rec.generation,
+        name: rec.name,
+        love: rec.finalLove,
+        personality: rec.personality,
+        badge: secretBadge(rec.secretTrait, rec.perfectCare, rec.gone),
+        current: false
+      };
+    });
+    rows.push({
+      generation: state.generation,
+      name: state.childName || "ジンジャー",
+      love: state.love,
+      personality: computePersonality(),
+      badge: "",
+      current: true
+    });
+    rows.reverse();
+    els.familyList.innerHTML = rows.map(function (r) {
+      return '<div class="family-row' + (r.current ? ' current' : '') + '">' +
+        '<div class="gen">' + r.generation + '代目</div>' +
+        '<div class="name">' + escapeHtml(r.name) + (r.current ? '(そだてちゅう)' : '') +
+        (r.personality ? ' ・' + r.personality : '') + r.badge + '</div>' +
+        '<div class="love">💛 ' + Math.floor(r.love) + '</div>' +
+        '</div>';
+    }).join("");
+  }
+
+  /* ---------- minigames (modal) ---------- */
+  function openModal(html) {
+    els.modalContent.innerHTML = html;
+    els.modalOverlay.classList.add("show");
+  }
+  function closeModal() {
+    els.modalOverlay.classList.remove("show");
+    els.modalContent.innerHTML = "";
+  }
+  els.modalClose.addEventListener("click", closeModal);
+  els.modalOverlay.addEventListener("click", function (e) {
+    if (e.target === els.modalOverlay) closeModal();
+  });
+
+  function awardCoins(amount, msg) {
+    state.coins += amount;
+    updateUI();
+    saveState();
+    showBubble(msg || ("🌰+" + amount + " ありがとう!"));
+  }
+
+  var DIFFICULTIES = [
+    { name: "かんたん", mult: 1 },
+    { name: "ふつう", mult: 1.3 },
+    { name: "むずかしい", mult: 1.6 }
+  ];
+
+  function openDifficultyPicker(game) {
+    var html = '<div class="modal-title">なんいどを えらんでね</div><div class="diff-list">' +
+      DIFFICULTIES.map(function (d, idx) {
+        return '<button class="diff-pick" data-diff="' + idx + '">' + d.name + '</button>';
+      }).join('') +
+      '</div>';
+    openModal(html);
+    els.modalContent.querySelectorAll(".diff-pick").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var diff = Number(btn.getAttribute("data-diff"));
+        if (game === "memory") openMemoryGame(diff);
+        else if (game === "slide") openSlideGame(diff);
+        else if (game === "catch") openCatchGame(diff);
+      });
+    });
+  }
+
+  document.querySelectorAll(".game-card button[data-game]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      openDifficultyPicker(btn.getAttribute("data-game"));
+    });
+  });
+
+  /* ---------- memory match ---------- */
+  var MEMORY_EMOJIS = ["🌰", "🍎", "🍯", "🌸", "🍄", "🦋", "🍒", "🌙", "🍓", "🐝"];
+  var MEMORY_PAIR_COUNTS = [6, 8, 10];
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function openMemoryGame(diff) {
+    diff = diff || 0;
+    var emojis = MEMORY_EMOJIS.slice(0, MEMORY_PAIR_COUNTS[diff]);
+    var deck = shuffle(emojis.concat(emojis));
+    var moves = 0, matchedCount = 0, locked = false, first = null;
+
+    openModal(
+      '<div class="modal-title">🧠 しんけいすいじゃく</div>' +
+      '<div class="game-msg" id="memMsg">ペアを みつけてね!</div>' +
+      '<div class="memory-grid" id="memGrid"></div>'
+    );
+    var grid = document.getElementById("memGrid");
+    var msg = document.getElementById("memMsg");
+
+    deck.forEach(function (emoji, idx) {
+      var card = document.createElement("button");
+      card.className = "memory-card";
+      card.dataset.emoji = emoji;
+      card.dataset.idx = idx;
+      card.textContent = "❔";
+      grid.appendChild(card);
+    });
+
+    grid.addEventListener("click", function (e) {
+      var card = e.target.closest(".memory-card");
+      if (!card || locked) return;
+      if (card.classList.contains("flipped") || card.classList.contains("matched")) return;
+
+      card.classList.add("flipped");
+      card.textContent = card.dataset.emoji;
+
+      if (!first) {
+        first = card;
+        return;
+      }
+
+      moves++;
+      if (first.dataset.emoji === card.dataset.emoji && first !== card) {
+        first.classList.add("matched");
+        card.classList.add("matched");
+        matchedCount += 2;
+        first = null;
+        if (matchedCount === deck.length) {
+          locked = true;
+          var reward = Math.round(clamp(40 - (moves - 8) * 2, 15, 40) * DIFFICULTIES[diff].mult);
+          setTimeout(function () {
+            msg.textContent = moves + "かいで クリア!";
+            addLove(3);
+            awardCoins(reward, "🌰+" + reward + " やったね!");
+            var replay = document.createElement("button");
+            replay.className = "replay-btn";
+            replay.textContent = "もう一度あそぶ";
+            replay.addEventListener("click", function () { openMemoryGame(diff); });
+            document.getElementById("modalContent").appendChild(replay);
+          }, 300);
+        }
+      } else {
+        locked = true;
+        var a = first, b = card;
+        first = null;
+        setTimeout(function () {
+          a.classList.remove("flipped"); a.textContent = "❔";
+          b.classList.remove("flipped"); b.textContent = "❔";
+          locked = false;
+        }, 700);
+      }
+    });
+  }
+
+  /* ---------- slide puzzle ---------- */
+  var SLIDE_NUMS = ["1️⃣","2️⃣","3️⃣","4️⃣","5️⃣","6️⃣","7️⃣","8️⃣","9️⃣","🔟"];
+  var SLIDE_DIMS = [{ rows: 2, cols: 3 }, { rows: 3, cols: 3 }, { rows: 4, cols: 4 }];
+
+  function tileLabel(val) { return SLIDE_NUMS[val - 1] || String(val); }
+
+  function slideGoal(rows, cols) {
+    var goal = [];
+    for (var i = 1; i < rows * cols; i++) goal.push(i);
+    goal.push(0);
+    return goal;
+  }
+
+  function slideNeighbors(idx, rows, cols) {
+    var row = Math.floor(idx / cols), col = idx % cols, list = [];
+    if (row > 0) list.push(idx - cols);
+    if (row < rows - 1) list.push(idx + cols);
+    if (col > 0) list.push(idx - 1);
+    if (col < cols - 1) list.push(idx + 1);
+    return list;
+  }
+
+  function shuffledSlideBoard(rows, cols) {
+    var board = slideGoal(rows, cols);
+    var blank = board.length - 1;
+    for (var i = 0; i < rows * cols * 20; i++) {
+      var neighbors = slideNeighbors(blank, rows, cols);
+      var pick2 = neighbors[Math.floor(Math.random() * neighbors.length)];
+      board[blank] = board[pick2];
+      board[pick2] = 0;
+      blank = pick2;
+    }
+    return board;
+  }
+
+  function openSlideGame(diff) {
+    diff = diff || 0;
+    var rows = SLIDE_DIMS[diff].rows, cols = SLIDE_DIMS[diff].cols;
+    var goal = slideGoal(rows, cols);
+    var board = shuffledSlideBoard(rows, cols);
+    var moves = 0;
+
+    openModal(
+      '<div class="modal-title">🧩 スライドパズル</div>' +
+      '<div class="game-msg">1〜' + (rows * cols - 1) + 'を じゅんばんに ならべよう(空きは みぎ下)</div>' +
+      '<div class="slide-grid" id="slideGrid" style="grid-template-columns: repeat(' + cols + ', 1fr);"></div>' +
+      '<div class="game-msg" id="slideMsg"></div>'
+    );
+    var grid = document.getElementById("slideGrid");
+    var msg = document.getElementById("slideMsg");
+
+    function render() {
+      grid.innerHTML = "";
+      board.forEach(function (val, idx) {
+        var tile = document.createElement("button");
+        tile.className = "slide-tile" + (val === 0 ? " blank" : "");
+        tile.textContent = val === 0 ? "" : tileLabel(val);
+        tile.dataset.idx = idx;
+        grid.appendChild(tile);
+      });
+    }
+    render();
+
+    grid.addEventListener("click", function (e) {
+      var tile = e.target.closest(".slide-tile");
+      if (!tile || tile.classList.contains("blank")) return;
+      var idx = Number(tile.dataset.idx);
+      var blank = board.indexOf(0);
+      if (slideNeighbors(blank, rows, cols).indexOf(idx) === -1) return;
+
+      board[blank] = board[idx];
+      board[idx] = 0;
+      moves++;
+      render();
+
+      if (board.every(function (v, i) { return v === goal[i]; })) {
+        var par = rows * cols * 5;
+        var reward = Math.round((moves <= par ? 40 : moves <= par * 2 ? 30 : 25) * DIFFICULTIES[diff].mult);
+        msg.textContent = moves + "かいで かんせい!";
+        addLove(3);
+        awardCoins(reward, "🌰+" + reward + " すごい!");
+        var replay = document.createElement("button");
+        replay.className = "replay-btn";
+        replay.textContent = "もう一度あそぶ";
+        replay.addEventListener("click", function () { openSlideGame(diff); });
+        document.getElementById("modalContent").appendChild(replay);
+      }
+    });
+  }
+
+  /* ---------- falling catch game ---------- */
+  var CATCH_PARAMS = [
+    { speedMin: 1.8, speedMax: 2.8, spawnMs: 850, badChance: 0.15, basketW: 64 },
+    { speedMin: 2.2, speedMax: 3.8, spawnMs: 650, badChance: 0.22, basketW: 56 },
+    { speedMin: 2.8, speedMax: 4.6, spawnMs: 480, badChance: 0.30, basketW: 46 }
+  ];
+
+  function openCatchGame(diff) {
+    diff = diff || 0;
+    var p = CATCH_PARAMS[diff];
+    var W = 280, H = 340, DURATION = 30000;
+    openModal(
+      '<div class="modal-title">🌰 どんぐりキャッチ</div>' +
+      '<div class="game-msg">ゆびで うごかして キャッチしよう!</div>' +
+      '<canvas id="catchCanvas" width="' + W + '" height="' + H + '"></canvas>' +
+      '<div class="game-msg" id="catchStatus"></div>'
+    );
+    var canvas = document.getElementById("catchCanvas");
+    var ctx = canvas.getContext("2d");
+    var statusEl = document.getElementById("catchStatus");
+
+    var basket = { x: W / 2, y: H - 26, w: p.basketW };
+    var items = [];
+    var caught = 0;
+    var startTime = Date.now();
+    var lastSpawn = 0;
+    var running = true;
+
+    function movePointer(e) {
+      var rect = canvas.getBoundingClientRect();
+      var clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      var x = (clientX - rect.left) * (W / rect.width);
+      basket.x = clamp(x, basket.w / 2, W - basket.w / 2);
+    }
+    canvas.addEventListener("pointerdown", movePointer);
+    canvas.addEventListener("pointermove", movePointer);
+
+    function spawnItem() {
+      var isBad = Math.random() < p.badChance;
+      items.push({
+        x: 16 + Math.random() * (W - 32),
+        y: -16,
+        speed: p.speedMin + Math.random() * (p.speedMax - p.speedMin),
+        emoji: isBad ? "🪨" : "🌰",
+        bad: isBad
+      });
+    }
+
+    function loop() {
+      if (!running || !document.body.contains(canvas)) { running = false; return; }
+
+      var elapsed = Date.now() - startTime;
+      var remain = Math.max(0, DURATION - elapsed);
+
+      if (elapsed - lastSpawn > p.spawnMs) { spawnItem(); lastSpawn = elapsed; }
+
+      items.forEach(function (it) { it.y += it.speed; });
+      items = items.filter(function (it) {
+        var dx = Math.abs(it.x - basket.x);
+        if (it.y >= basket.y - 14 && it.y <= basket.y + 14 && dx < basket.w / 2) {
+          if (it.bad) caught = Math.max(0, caught - 1);
+          else caught++;
+          return false;
+        }
+        return it.y < H + 20;
+      });
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.font = "26px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      items.forEach(function (it) { ctx.fillText(it.emoji, it.x, it.y); });
+      ctx.fillText("🧺", basket.x, basket.y);
+
+      statusEl.textContent = "🌰 " + caught + "こ ゲット  のこり " + Math.ceil(remain / 1000) + "びょう";
+
+      if (remain <= 0) {
+        running = false;
+        var reward = Math.round(clamp(caught * 2, 10, 60) * DIFFICULTIES[diff].mult);
+        statusEl.textContent = "おわり!🌰 " + caught + "こ ゲットしたよ!";
+        addLove(3);
+        awardCoins(reward, "🌰+" + reward + " よくとれたね!");
+        var replay = document.createElement("button");
+        replay.className = "replay-btn";
+        replay.textContent = "もう一度あそぶ";
+        replay.addEventListener("click", function () { openCatchGame(diff); });
+        document.getElementById("modalContent").appendChild(replay);
+        return;
+      }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  els.feedBtn.addEventListener("click", doFeed);
+  els.playBtn.addEventListener("click", doPlay);
+  els.petBtn.addEventListener("click", doPet);
+  els.sleepBtn.addEventListener("click", toggleSleep);
+  els.doctorBtn.addEventListener("click", doDoctor);
+  els.breedBtn.addEventListener("click", doBreed);
+  els.svg.addEventListener("click", doTap);
+  els.resetLink.addEventListener("click", resetGame);
+  els.muteBtn.addEventListener("click", toggleMute);
+  document.addEventListener("pointerdown", unlockAudioOnce);
+
+  applyElapsedDecay();
+  applyDailyBonus();
+  updateUI();
+  renderRoom();
+  renderFamily();
+  els.muteBtn.textContent = state.muted ? "🔇" : "🔊";
+  if (state.firstRun) {
+    promptFirstName();
+  }
+  setInterval(tick, TICK_MS);
+})();
+</script>
+</body>
+</html>

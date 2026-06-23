@@ -490,7 +490,6 @@
   var DECAY = 1;
   var DECAY_SLEEP = 0.2;
   var ENERGY_REGEN = 3;
-  var COIN_PER_TICK = 1 / 7;
   var DAILY_BONUS = 15;
 
   var FEED_COST = 6, PLAY_COST = 10, PET_COST = 4, DOCTOR_COST = 20;
@@ -639,7 +638,6 @@
         state.happiness = clamp(state.happiness - ticks * DECAY, 0, 100);
         state.energy = clamp(state.energy - ticks * DECAY, 0, 100);
       }
-      state.coins += ticks * COIN_PER_TICK;
     }
     state.lastUpdate = now;
     checkHealthStatus();
@@ -1161,7 +1159,6 @@
         else if (mood === "tired") showBubble(pick(tiredMessages));
       }
     }
-    state.coins += COIN_PER_TICK;
     state.lastUpdate = Date.now();
     checkHealthStatus();
     updateUI();
